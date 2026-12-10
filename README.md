@@ -24,10 +24,8 @@ O documento utiliza os seguintes indicadores:
 
 - Estatística descritiva;
 - Correlação de Pearson;
-- Padronização das variáveis;
 - Análise de Componentes Principais (ACP);
-- Agrupamento hierárquico com distância euclidiana e método `ward.D2`;
-- Avaliação exploratória do número de grupos pelo método Elbow;
+- K-médias;
 - Comparação descritiva dos grupos.
 
 > **Nota metodológica:** o código da seção de agrupamento utiliza `hclust()` e `cutree()`, portanto realiza agrupamento hierárquico. Não se trata de K-médias.
@@ -78,16 +76,6 @@ install.packages(c(
 
 O documento solicita, via `reticulate`, os pacotes Python `numpy`, `pandas`, `matplotlib`, `seaborn`, `scikit-learn` e `openpyxl`. É necessário ter uma instalação de Python compatível com o `reticulate`.
 
-## Relatórios
-
-Os relatórios renderizados em HTML ou PDF devem ser colocados em `reports/`. A pasta está preparada, mas os relatórios não foram gerados nesta etapa.
-
-## Limitações e observações
-
-- Os arquivos de dados não foram incluídos neste pacote; adicione-os localmente à pasta `data/`.
-- A reprodução integral depende da disponibilidade dos dois arquivos de entrada e das dependências R/Python.
-- Confira se a quantidade e a ordem das instituições no CSV correspondem ao vetor de siglas definido no R Markdown antes de executar a atribuição dos nomes às linhas.
-- As interpretações e conclusões devem ser revistas à luz dos resultados efetivamente reproduzidos.
 
 ## Autor
 

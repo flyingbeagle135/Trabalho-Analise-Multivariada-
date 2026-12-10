@@ -17,3 +17,8 @@ reports/*.pdf
 # Arquivos temporários de renderização
 *_cache/
 *_files/
+
+
+
+# Exceção: permitir publicação deste arquivo
+!data/inep2.xlsx

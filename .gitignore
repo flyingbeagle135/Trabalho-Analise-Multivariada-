@@ -1,0 +1,19 @@
+# Dados locais (ver data/README.md antes de publicar)
+data/*.csv
+data/*.xlsx
+data/*.xls
+
+# Relatórios gerados
+reports/*.html
+reports/*.pdf
+!reports/README.md
+
+# Arquivos temporários do R/RStudio
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+
+# Arquivos temporários de renderização
+*_cache/
+*_files/

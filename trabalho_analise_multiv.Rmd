@@ -1,0 +1,496 @@
+---
+title: "Trabalho Análise Multivariada"
+author: "Gabriel"
+date: "2026-12-10"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+# 1. Introdução
+
+#### Segundo Hair et al. (2009, p. XX), “Análise multivariada se refere a todas as técnicas estatísticas que simultaneamente analisam múltiplas medidas sobre indivíduos ou objetos sob investigação”. Permitindo assim identificar padrões, estruturas de associação e similaridades entre observações.
+
+#### Nesta investigação preliminar, foram empregadas duas técnicas multivariadas: Análise de Componentes Principais(PCA ou ACP) e o método de agrupamento K-médias.
+
+#### A ACP é utilizada para explicar a estrutura de variância-covariância de um conjunto de variáveis por meio de combinações lineares dessas variáveis. Tendo como objetivo a interpretação e redução de dimensionalidade.
+
+#### Já o agrupamento k-médias divide um conjunto de dados em grupos semelhantes com base na distância entre seus centroides, facilitando a identificação de uma estrutura 'natural' entre as observações.
+
+# 2. Objetivos
+
+#### Examinar a estrutura de correlação entre os indicadores selecionados
+
+#### Reduzir a dimensionalidade dos dados por meio da ACP
+
+#### Identificar os principais componentes responsáveis pela explicação na variabilidade dos dados
+
+#### Agrupar as universidades de acordo com similaridades com relação as observações dos indicadores.
+
+# 3. Descrição dos dados
+
+##### Os dados foram obtidos de <https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/indicadores-educacionais/indicadores-de-trajetoria-da-educacao-superior> do ano 2020-2025.
+
+#### Trata-se de um acompanhamento longitudinal em uma trajetória cronológica dos estudantes desde o ingresso na graduação até a saída, seja por meio da conclusão ou da desistência do curso.
+
+#### Os indicadores utilizados na análise foram: TAP : Taxa de permanência TCA : Taxa de Conclusão Acumulada TDA : Taxa de Desistência Acumulada TCAN : Taxa de Conclusão Anual TADA : Taxa de Desistência Anual
+
+####Do próprio site: "Os indicadores servem de base para diferentes análises, bem como para medida da eficiência de cada curso, podendo ser combinado com outros indicadores ou insumos, auxiliando na criação de novos parâmetros de controle de eficiência do curso."
+
+#### Os indicadores abrange três dimensões principais: permanência, desistência e conclusão.
+
+# 4. Carregando os dados
+
+Os arquivos de entrada devem estar na pasta `data/`: `inep2.xlsx` (etapas em Python) e `df_EST.csv` (etapas em R).
+
+```{R}
+#IMPORTANDO AS BIBLIOTECAS
+library(reticulate)
+py_require(
+  packages = c(
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "seaborn",
+    "scikit-learn",
+    "openpyxl"
+  ),
+  action = "add"
+)
+```
+
+```{python}
+# Carregando os dados
+import pandas as pd
+
+file_path = "data/inep2.xlsx"
+
+df = pd.read_excel(file_path, header=8)
+
+df.head()
+```
+
+##### Filtrando por curso, ano de ingresso e ano de referência
+
+```{python}
+#filtrando por curso
+df_estatistica = df[df['NO_CURSO'] == 'ESTATÍSTICA']
+```
+
+```{python}
+df_estatistica = df_estatistica.reset_index(drop=True)
+```
+
+```{python}
+#filtrando por categoria administrativa
+df_estatistica = df_estatistica.loc[df_estatistica['TP_CATEGORIA_ADMINISTRATIVA'].isin([1,2,3])]
+```
+
+```{python}
+df_estatistica = df_estatistica.reset_index(drop=True)
+```
+
+```{python}
+#filtrando por ano de ingresso = 2020 e ano de referência = 2024
+df_estatistica = df_estatistica[
+    (df_estatistica['NU_ANO_INGRESSO'] == 2020) &
+    (df_estatistica['NU_ANO_REFERENCIA'] == 2024)
+].reset_index(drop=True)
+df_estatistica
+```
+
+```{python}
+#deixando apenas as variáveis TAP, TCA, TDA, TCAN, TADA
+print(df_estatistica.columns)
+dados_pca = df_estatistica[['TAP', 'TCA', 'TDA', 'TCAN', 'TADA']]
+#Correlação de Pearson
+corr_pearson = dados_pca.corr(method="pearson")
+print(corr_pearson)
+```
+
+# 5. Estatística Descritiva dos Dados
+
+#### Sabe-se que Estatística é um curso com alta taxa de evasão.
+
+#### TAP apresenta uma média muito baixa. No mais a taxa deve ser comparada
+
+#### com a de outros cursos para uma maior noção de magnitude da média.
+
+```{python}
+import pandas as pd
+dados_pca.describe()
+```
+
+# 6. Padronização dos dados
+
+```{python}
+
+from sklearn.preprocessing import StandardScaler
+padronizador = StandardScaler()
+padronizador.fit(dados_pca)
+dados_pca_padronizados = padronizador.transform(dados_pca)
+dados_pca_std = pd.DataFrame(dados_pca_padronizados,
+                         columns = dados_pca.columns)
+print(dados_pca_std)
+```
+
+```{python}
+
+from sklearn.decomposition import PCA
+#Inicia um objeto PCA onde nós iremos manter somente os dois primeiros PC's.
+acp = PCA()
+#Aplicando ACP aos dados
+acp.fit(dados_pca_std)
+#Obtendo os componentes principais amostral
+resultados_acp= acp.fit_transform(dados_pca_std)
+
+#Cada linha é um componente principal
+print(acp.components_)
+```
+
+```{python}
+
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+plt.figure(figsize=(10, 6))
+grafico_pairwise = sns.pairplot(dados_pca, kind="scatter", markers=["o", "s",
+"D"], palette="Set2")
+plt.show()
+```
+
+# 7. Análise de Correlação
+
+#### Comentários: Dos pares de variáveis altamente correlacionados
+
+#### (TDA,TAP) São indicadores com relações opostas; a quantidade de alunos
+
+#### que permanecem terá uma influência negativa na desistência.
+
+#### (TCA, TCAN) indicadores com semelhança naquilo que medem, o que justifica
+
+#### terem alta correlação.
+
+```{python}
+plt.figure(figsize=(10, 6))
+sns.heatmap(corr_pearson, annot=True, cmap='coolwarm')
+
+plt.show()
+```
+
+# 8. Análise de Componentes Principais
+
+#### O primeiro componente tem maiores cargas para as variáveis TCA, TDA E TCAN, enquanto os outros contribuem muito pouco.
+
+#### Já o segundo componente tem um foco maior para a variável TAP, com contribuição moderada das variáveis TCA, TDA,TCAN e de maneira mais fraca para TADA. PC2 poderia ser interpretado como um componente para a Taxa de Acumulada de Permanência.
+
+```{python}
+
+# Importando bibliotecas
+import pandas as pd
+import numpy as np
+
+# 1. Tabela de componentes
+tabela_componentes = pd.DataFrame(
+    acp.components_,
+    columns=dados_pca_std.columns,
+    index=[f'PC{i+1}' for i in range(acp.components_.shape[0])]
+)
+
+print("Tabela de Componentes")
+print(tabela_componentes.round(4))
+
+
+# 2. Tabela de variância explicada e acumulada
+var_explicada = acp.explained_variance_ratio_
+var_acumulada = np.cumsum(var_explicada)
+
+tabela_variancia = pd.DataFrame({
+    'Variância Explicada (%)': var_explicada * 100,
+    'Variância Acumulada (%)': var_acumulada * 100
+}, index=[f'PC{i+1}' for i in range(len(var_explicada))])
+
+print("\nTabela de Variância Explicada e Acumulada")
+print(tabela_variancia.round(2))
+```
+
+```{r}
+library(dplyr)
+library(cluster)
+library(factoextra)
+library(ggplot2)
+```
+
+```{r}
+dados <- read.csv("data/df_EST.csv", fileEncoding = "UTF-8")
+```
+
+```{r}
+dados_filtrados <- dados %>%
+  select(NO_IES, TAP, TCA, TDA, TCAN, TADA)
+```
+
+```{r}
+#selecionando apenas a variáveis numéricas
+dados_num <- dados_filtrados %>%
+  select(TAP, TCA, TDA, TCAN, TADA)
+```
+
+#### TESTANDO PARA NORMAL MULTIVARIADA. O teste indica que a matriz é singular,
+
+#### impossibilitando a análise fatorial.
+
+```{r}
+#MVET::mardiatest(dados_num,
+#                 level = 0.05,
+#                 showplot = TRUE,
+#                 showoutlier = TRUE,
+#                 outlieropt = "all",
+#                 shownewdata = FALSE)
+```
+
+```{r}
+#padronizando as variáveis
+dados_scaled <- scale(dados_num)
+```
+
+```{r}
+dados_filtrados$SIGLA <- c(
+  "UFMT", "UnB", "UFS", "UFAM", "UFPI",
+  "UFOP", "UFSCar", "UFU", "ENCE", "UNICAMP",
+  "USP", "UNESP", "UEM", "UERJ", "UEPB",
+  "UFPA", "UFRN", "UFF", "UFES", "UFMG",
+  "UFJF", "UFBA", "UFPB", "UFPE", "UFRGS",
+  "UFSM", "UFC", "UFG", "UFRJ", "UNIR",
+  "UFCG"
+)
+```
+
+```{r}
+rownames(dados_scaled) <- dados_filtrados$SIGLA
+```
+
+# 9. Agrupamento hierárquico.
+
+```{r}
+# Calcular a matriz de distâncias
+distancias <- dist(dados_scaled, method = "euclidean")
+
+# Realizar o agrupamento hierárquico
+hc <- hclust(distancias, method = "ward.D2")
+```
+
+
+
+#### Método Elbow
+
+```{r}
+#método elbow
+wss <- numeric(10)
+for (k in 1:10) {
+  grupos <- cutree(hc, k = k)
+  
+  wss[k] <- sum(sapply(unique(grupos), function(g) {
+    grupo <- dados_scaled[grupos == g, , drop = FALSE]
+    sum(scale(grupo, center = TRUE, scale = FALSE)^2)
+  }))
+  
+}
+```
+
+```{r}
+# Gráfico Elbow
+plot(
+  1:10,
+  wss,
+  type = "b",
+  pch = 19,
+  frame = FALSE,
+  xlab = "Número de clusters (k)",
+  ylab = "Soma de quadrados intra-cluster",
+  main = "Método Elbow - Agrupamento hierárquico"
+)
+```
+
+#### Selecionado k = 3
+
+```{r}
+
+# (CLUSTERS)
+
+k <- 3
+grupos <- factor(cutree(hc, k = k))
+
+#gráfico cluster
+fviz_cluster(
+  list(data = dados_scaled, cluster = grupos),
+  geom = "text",
+  repel = TRUE,
+  ellipse.type = "convex",
+  palette = "jco",
+  ggtheme = theme_gray(),
+  main = "Agrupamento das universidades",
+  xlab = "Dimensão 1",
+  ylab = "Dimensão 2",
+  show.clust.cent = TRUE,
+  labelsize = 13
+)
+```
+
+#### Analisando de perto cada cluster quanto a Taxa de Permanência observa-se que
+
+#### o primeiro cluster representa uma TAP maior que dos demais clusters
+
+#### com TAP mínimo observado de 62% (aprox.) e máximo de 87% (aprox.)
+
+#### Já para o segundo cluster o que se observa maior variância e valores entre 9,6% e 51,8%
+
+#### Terceiro cluster é tem baixa variância e valores concentrados entre 31-38% (aprox.)
+
+```{r}
+dados_clusters <- dados_filtrados
+dados_clusters$Cluster <- grupos
+```
+
+```{r}
+dados_clusters
+View(dados_clusters)
+
+```
+
+```{r}
+cluster_1 <- dados_clusters %>%
+  filter(Cluster == 1)
+cluster_1
+
+```
+
+```{r}
+cluster_2 <- dados_clusters %>%
+  filter(Cluster == 2)
+
+cluster_2
+summary(cluster_2)
+```
+
+```{r}
+cluster_3 <- dados_clusters %>%
+  filter(Cluster == 3)
+
+cluster_3
+```
+
+```{r}
+medias_clusters <- dados_clusters %>%
+  group_by(Cluster) %>%
+  summarise(
+    TAP = mean(TAP, na.rm = TRUE),
+    TCA = mean(TCA, na.rm = TRUE),
+    TDA = mean(TDA, na.rm = TRUE),
+    TCAN = mean(TCAN, na.rm = TRUE),
+    TADA = mean(TADA, na.rm = TRUE)
+  )
+
+medias_clusters
+```
+
+```{r}
+library(tidyr)
+library(ggplot2)
+medias_longas <- medias_clusters %>%
+  pivot_longer(
+    cols = -Cluster,
+    names_to = "Variavel",
+    values_to = "Media"
+  )
+```
+
+```{r}
+ggplot(medias_longas,
+       aes(x = Variavel,
+           y = Media,
+           fill = factor(Cluster))) +
+  geom_col(position = "dodge") +
+  labs(
+    title = "Médias das variáveis por cluster",
+    x = "Variáveis",
+    y = "Média",
+    fill = "Cluster"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+min_max_clusters <- dados_clusters %>%
+  group_by(Cluster) %>%
+  summarise(
+    TAP_min = min(TAP, na.rm = TRUE),
+    TAP_max = max(TAP, na.rm = TRUE),
+    
+    TCA_min = min(TCA, na.rm = TRUE),
+    TCA_max = max(TCA, na.rm = TRUE),
+    
+    TDA_min = min(TDA, na.rm = TRUE),
+    TDA_max = max(TDA, na.rm = TRUE),
+    
+    TCAN_min = min(TCAN, na.rm = TRUE),
+    TCAN_max = max(TCAN, na.rm = TRUE),
+    
+    TADA_min = min(TADA, na.rm = TRUE),
+    TADA_max = max(TADA, na.rm = TRUE)
+  )
+```
+
+```{r}
+min_max_clusters
+```
+
+```{r}
+variancias_clusters <- dados_clusters %>%
+  group_by(Cluster) %>%
+  summarise(
+    TAP = var(TAP, na.rm = TRUE),
+    TCA = var(TCA, na.rm = TRUE),
+    TDA = var(TDA, na.rm = TRUE),
+    TCAN = var(TCAN, na.rm = TRUE),
+    TADA = var(TADA, na.rm = TRUE)
+  )
+```
+
+```{r}
+library(tidyr)
+library(ggplot2)
+
+variancias_longas <- variancias_clusters %>%
+  pivot_longer(
+    cols = -Cluster,
+    names_to = "Variavel",
+    values_to = "Variancia"
+  )
+```
+
+```{r}
+ggplot(variancias_longas,
+       aes(x = Variavel,
+           y = Variancia,
+           fill = factor(Cluster))) +
+  geom_col(position = "dodge") +
+  labs(
+    title = "Variâncias das variáveis por cluster",
+    x = "Variáveis",
+    y = "Variância",
+    fill = "Cluster"
+  ) +
+  theme_minimal()
+```
+
+# 10. Referências Bibliográficas
+##### IBM. What is k-means clustering? 26 jun. 2024. Disponível em: https://www.ibm.com/think/topics/k-means-clustering. Acesso em: 10 dez. 2026.
+
+#####JOHNSON, Richard A.; WICHERN, Dean W. Applied multivariate statistical analysis. 6. ed. Upper Saddle River: Pearson Prentice Hall, 2007.
+
+##### K-MEANS clustering. In: Wikipedia: The Free Encyclopedia. Disponível em: https://en.wikipedia.org/wiki/K-means_clustering. Acesso em: 10 dez. 2026.
+
+##### https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/indicadores-educacionais/indicadores-de-trajetoria-da-educacao-superior
+
+
